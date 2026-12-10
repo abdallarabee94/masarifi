@@ -1,5 +1,5 @@
 /* خدمة الأوفلاين: التطبيق بيفتح من الكاش حتى من غير نت، وبيتحدّث لوحده لما النت يرجع */
-var CACHE = "masarifi-v2";
+var CACHE = "masarifi-v3";
 var FONTS = "masarifi-fonts";
 var SHELL = [
   "./",
@@ -53,7 +53,17 @@ self.addEventListener("fetch", function (e) {
     e.respondWith(caches.open(CACHE).then(function (cache) {
       return cache.match("index.html").then(function (hit) {
         var net = fetch(req).then(function (res) {
-          if (res && res.ok) cache.put("index.html", res.clone());
+          if (res && res.ok) {
+            var fresh = res.clone();
+            if (hit) {
+              Promise.all([hit.clone().text(), res.clone().text()]).then(function (t) {
+                if (t[0] !== t[1]) {
+                  self.clients.matchAll().then(function (cs) { cs.forEach(function (c) { c.postMessage({ type: "updated" }); }); });
+                }
+              }).catch(function () {});
+            }
+            cache.put("index.html", fresh);
+          }
           return res;
         }).catch(function () { return null; });
         e.waitUntil(net);
